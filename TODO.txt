@@ -68,6 +68,7 @@
 ! Upload de fichier			Done
 - Stockage sur le serveur 	Done				-
 - Restitution des fichiers  Done				-
+- Changer l'URL des data	Todo				High
 
 --- Idées ---				--------			--------
 - Filtre titles/dialogs/choices

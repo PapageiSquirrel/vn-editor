@@ -1,76 +1,63 @@
 <template>
-	<ListSelectInput :elements="conditions" :elType="'condition'" :elKey="'trait'" :elLabel="'New Condition'" :elList="traits.map(t => t.name)" :isUnique="true">
-		<template v-slot:default="slotProps">
-			<v-card-text>
-				<v-slider 
-					v-model="stepIndex[slotProps.element.trait]"
-					:tick-labels="getSteps(slotProps.element.trait)" 
-					@change="setStepValue(slotProps.element, stepIndex[slotProps.element.trait])" 
-					ticks="always" 
-					step="1" 
-					tick-size="2" 
-					:max="getSteps(slotProps.element.trait).length-1"
-					style="width:80%; margin-left: 5%; margin-right: 5%;">
-				</v-slider>
-			</v-card-text>
+	<ListSelectInput :elements="conditions" elType="condition" elKey="trait" elLabel="Add a condition on a trait…" :elList="traitNames" isUnique>
+		<template #default="{ element }">
+			<v-slider v-if="getSteps(element.trait).length > 1"
+				:model-value="stepIndex(element)"
+				:ticks="tickLabels(element.trait)"
+				:max="getSteps(element.trait).length - 1"
+				:step="1"
+				show-ticks="always"
+				tick-size="3"
+				color="secondary"
+				hide-details
+				class="condition-slider"
+				@update:model-value="setStepValue(element, $event)" />
+			<span v-else class="text-caption text-medium-emphasis">This trait has no steps yet.</span>
 		</template>
 	</ListSelectInput>
 </template>
 
-<script>
-import { cacheService, CACHE_TYPE, CACHE_KEY } from '../../../services/CacheService'
+<script setup>
+import { computed } from 'vue'
+import { useStoryElements } from '../../../composables/useStoryElements'
+import ListSelectInput from '../../generic/ListSelectInput.vue'
 
-import ListSelectInput from '../../generic/ListSelectInput'
+defineProps({
+	conditions: Array
+})
 
-export default {
-	name: 'NodeCondition',
-	props: {
-		conditions: Array
-	},
-	components: {
-		ListSelectInput
-	},
-	data() {
-		return {
-			stepIndex: {},
-			traits: []
-		}
-	},
-	methods: {
-		getSteps(traitSelected) {
-			let trait = this.traits.find(t => t.name === traitSelected);
-			if (!trait) {
-				return [];
-			}
+const { traits } = useStoryElements()
+const traitNames = computed(() => traits.value.map(t => t.name))
 
-			return trait.steps.map(s => s.name).reverse();
-		},
-		setStepValue(condition, stepIndex) {
-			if (!condition) {
-				return;
-			}
+// Steps from the lowest value to the highest
+function getSteps(traitSelected) {
+	const trait = traits.value.find(t => t.name === traitSelected)
+	return trait ? trait.steps.slice().reverse() : []
+}
 
-			let trait = this.traits.find(t => t.name === condition.trait);
-			if (!trait) {
-				return;
-			}
+function tickLabels(trait) {
+	return getSteps(trait).reduce((ticks, step, i) => ({ ...ticks, [i]: step.name }), {})
+}
 
-			let step = trait.steps.slice().reverse()[stepIndex];
-			if (!step) {
-				return;
-			}
+function stepIndex(condition) {
+	const index = getSteps(condition.trait).findIndex(s => String(s.value) === String(condition.value))
+	return index === -1 ? 0 : index
+}
 
-			condition.value = step.value;
-		},
-	},
-	created() {
-		let storyTraits = cacheService.getCache(CACHE_TYPE.SESSION, CACHE_KEY.STORY_TRAITS);
-		this.traits = storyTraits || [];
+function setStepValue(condition, index) {
+	const step = getSteps(condition.trait)[index]
+	if (step) {
+		condition.value = step.value
 	}
 }
 </script>
 
-<!-- Add "scoped" attribute to limit CSS to this component only -->
-<style>
-
+<style scoped>
+.condition-slider {
+	padding: 0 12px 18px;
+}
+.condition-slider :deep(.v-slider-track__tick-label) {
+	font-size: 0.68rem;
+	white-space: nowrap;
+}
 </style>

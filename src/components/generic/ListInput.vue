@@ -1,106 +1,91 @@
 <template>
-	<div>
-		<ul :aria-label="listTitle">
-			<li v-for="(el, index) in elements" :key="el[elKey]">
-				<TitleInput :title="el[elKey]" 
-							:isClickEdit="false"
-							@edit="editElement" 
-							@save="saveElement(el, $event)"
-							style="width: 100%"></TitleInput>
+	<div class="list-input">
+		<div class="vn-section-label mb-2">{{ listTitle }}</div>
 
-				<slot :element="el" style="display: block; width: auto;"></slot>
+		<div class="list-box">
+			<div v-for="(el, index) in elements" :key="index" class="list-row">
+				<TitleInput :title="el[elKey]" class="row-title" @save="el[elKey] = $event" />
+				<div class="row-slot">
+					<slot :element="el" :index="index" />
+				</div>
+				<v-btn icon="mdi-close" size="x-small" variant="text" class="row-delete" :title="`Remove ${elType}`" @click="elements.splice(index, 1)" />
+			</div>
 
-				<v-btn icon @click="deleteElement(index)">
-					<font-awesome-icon icon="times" />
-				</v-btn>
-			</li>
-
-			<li v-show="!isEditing">
-				<TitleInput :title="newElement" :placeholder="placeholder" :forceEditMode="true" @save="addElement"></TitleInput>
-			</li>
-		</ul>
+			<div class="list-row add-row">
+				<v-icon icon="mdi-plus" size="18" class="add-icon" />
+				<input v-model="newElement" class="add-input" :placeholder="`Add ${/^[aeiou]/i.test(elType) ? 'an' : 'a'} ${elType}…`" @keydown.enter.prevent="addElement" @blur="addElement">
+			</div>
+		</div>
 	</div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
 import TitleInput from './TitleInput.vue'
 
-export default {
-	name: 'ListInput',
-	components: {
-		TitleInput
-	},
-	props: {
-		elements: Array,
-		elType: String,
-		elKey: String
-	},
-	data: function() {
-		return {
-			isEditing: false,
-			newElement: ""
-		}
-	},
-	computed: {
-		placeholder() {
-			return "Add a new " + this.elType;
-		},
-		listTitle() {
-			return this.elType.charAt(0).toUpperCase() + this.elType.slice(1) + "s";
-		}
-	},
-	methods: {
-		addElement(value) {
-			let newEl = {};
-			newEl[this.elKey] = value;
-			this.elements.push(newEl);
-			this.newElement = "";
-		},
-		saveElement(el, event) {
-			el[this.elKey] = event;
-			this.isEditing = false;
-		},
-		editElement() {
-			this.isEditing = true;
-		},
-		deleteElement(index) {
-			this.elements.splice(index, 1);
-		}
-	}
+const props = defineProps({
+	elements: Array,
+	elType: String,
+	elKey: String
+})
+
+const newElement = ref('')
+
+const listTitle = computed(() => props.elType.charAt(0).toUpperCase() + props.elType.slice(1) + 's')
+
+function addElement() {
+	const value = newElement.value.trim()
+	if (!value) return
+	props.elements.push({ [props.elKey]: value })
+	newElement.value = ''
 }
 </script>
 
-<style lang="css" scoped>
-.inputDisplay {
-	background-color: rgba(var(--bg-rgb), 0);
-	cursor: pointer;
-}
-.inputDisplay:hover {
-	background-color: rgba(var(--bg-rgb), .25);
-}
-.inputDisplay:active {
-	background-color: rgba(var(--bg-rgb), .5);
+<style scoped>
+.list-box {
+	border: 1px solid var(--vn-border);
+	border-radius: 12px;
+	overflow: hidden;
+	background: rgba(var(--v-theme-background), 0.35);
 }
 
-ul {
-	border: solid gray 1px;
-	padding: 0px;
-}
-
-ul:before {
-    content:attr(aria-label);
-    display: block;
-    width: 100%;
-    font-size:120%;
-    font-weight:bold;
-    background-color: var(--primary-color);
-    color: var(--font-color);
-    text-align: center;
-    border-bottom: 2px black solid;
-}
-
-li {
+.list-row {
 	display: flex;
-	border-bottom: solid gray 1px;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 4px 6px 4px 16px;
+	border-bottom: 1px solid var(--vn-border);
+}
+.list-row:last-child {
+	border-bottom: none;
+}
+
+.row-title {
+	flex: 0 1 34%;
+	font-weight: 500;
+}
+.row-slot {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.row-delete {
+	opacity: 0.45;
+}
+.list-row:hover .row-delete {
+	opacity: 1;
+}
+
+.add-row {
+	color: rgba(var(--v-theme-on-surface), 0.55);
+}
+.add-input {
+	flex: 1;
+	height: 36px;
+	outline: none;
+	color: rgb(var(--v-theme-on-surface));
+}
+.add-input::placeholder {
+	color: rgba(var(--v-theme-on-surface), 0.45);
 }
 </style>

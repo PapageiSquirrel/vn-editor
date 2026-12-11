@@ -12,8 +12,15 @@ export default class Tree {
 	}
 
 	__buildNodes(index, node) {
-		let newNode = !node ? new TreeNode(index) : new TreeNode(index, node.title, node.description, node.interactions, node.isDecisive, node.conditions, node.triggers);
-		if (node && node.children.length) {
+		let newNode = !node ? new TreeNode(index) : new TreeNode(node.index != null ? node.index : index, node.title, node.description, node.interactions, node.isDecisive, node.conditions, node.triggers);
+		if (node) {
+			// Keep choice / option data when reloading a saved tree
+			newNode.isChoice = !!node.isChoice;
+			newNode.isOption = !!node.isOption;
+			newNode.traitValue = node.traitValue != null ? node.traitValue : null;
+			newNode.traitChange = node.traitChange != null ? node.traitChange : null;
+		}
+		if (node && node.children && node.children.length) {
 			newNode.children = node.children.map((child, index) => {
 				return this.__buildNodes(index, child);
 			});
@@ -27,7 +34,12 @@ export default class Tree {
 
 	getCurrentNode() {
 		let currentNode = this.trunk;
-		this.cursor.forEach(index => currentNode = currentNode.getChild(index));
+		for (const index of this.cursor) {
+			if (!currentNode) {
+				break;
+			}
+			currentNode = currentNode.getChild(index);
+		}
 		return currentNode;
 	}
 
@@ -68,8 +80,10 @@ export default class Tree {
 	getRecap() {
 		let currentNode = this.trunk;
 		return this.cursor.reduce((recap, index) => {
-			currentNode = currentNode.getChild(index);
-			recap.push(currentNode.title);
+			currentNode = currentNode && currentNode.getChild(index);
+			if (currentNode) {
+				recap.push(currentNode.title);
+			}
 			return recap;
 		}, [this.trunk.title]);
 	}

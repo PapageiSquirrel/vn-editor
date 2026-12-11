@@ -1,77 +1,58 @@
 <template>
-	<v-navigation-drawer absolute right permanent v-model="drawer" :mini-variant.sync="mini">
-		<v-list-item>
-			<v-list-item-icon>
-				<font-awesome-icon icon="toolbox" />
-			</v-list-item-icon>
-			<v-list-item-content v-show="mini">Toolbox</v-list-item-content>
-			<v-btn icon @click.stop="mini = !mini">
-				<v-icon>mdi-chevron-right</v-icon>
-			</v-btn>
-		</v-list-item>
+	<div class="toolbox">
+		<slot />
 
-		<v-divider></v-divider>
+		<v-btn v-if="!light" variant="text" prepend-icon="mdi-undo" :disabled="!nbUndos" @click="emit('toolUndo')">
+			Undo
+			<v-badge v-if="nbUndos" :content="nbUndos" inline color="secondary" class="ml-1" />
+		</v-btn>
 
-		<v-list-item @click="toolAdd">
-			<v-list-item-icon>
-				<font-awesome-icon icon="plus" />
-			</v-list-item-icon>
-			<v-list-item-content>Add Item</v-list-item-content>
-		</v-list-item>
+		<v-btn v-if="addLabel" variant="tonal" prepend-icon="mdi-plus" @click="emit('toolAdd')">{{ addLabel }}</v-btn>
 
-		<v-list-item v-if="!isLight"  :disabled="!nbUndos" @click="toolUndo">
-			<v-list-item-icon>
-				<font-awesome-icon icon="history" />
-			</v-list-item-icon>
-			<v-list-item-content>Undo ({{nbUndos}})</v-list-item-content>
-		</v-list-item>
-
-		<v-list-item @click="toolSave">
-			<v-list-item-icon>
-				<font-awesome-icon icon="save" />
-			</v-list-item-icon>
-			<v-list-item-content>Save</v-list-item-content>
-		</v-list-item>
-		
-		<v-list-item v-if="!isLight" @click="toolUpload">
-			<v-list-item-icon>
-				<font-awesome-icon icon="file-upload" />
-			</v-list-item-icon>
-			<v-list-item-content>Upload</v-list-item-content>
-		</v-list-item>
-	</v-navigation-drawer>
+		<v-btn color="primary" variant="flat" prepend-icon="mdi-content-save-outline" :loading="saving" @click="emit('toolSave')">
+			Save
+			<span v-if="dirty" class="dirty-dot" title="Unsaved changes" />
+		</v-btn>
+	</div>
 </template>
 
-<script>
-export default {
-	name: 'Toolbox',
-	props: {
-		nbUndos: Number,
-		isLight: Boolean
-	},
-	data() {
-		return {
-			drawer: true,
-			mini: false
-		}
-	},
-	methods: {
-		toolAdd() {
-			this.$emit("toolAdd");
-		},
-		toolUndo() {
-			this.$emit("toolUndo");
-		},
-		toolSave() {
-			this.$emit("toolSave");
-		},
-		toolUpload() {
-			this.$emit("toolUpload");
-		}
+<script setup>
+import { onBeforeUnmount, onMounted } from 'vue'
+
+defineProps({
+	nbUndos: { type: Number, default: 0 },
+	light: Boolean,
+	addLabel: String,
+	dirty: Boolean,
+	saving: Boolean
+})
+const emit = defineEmits(['toolAdd', 'toolUndo', 'toolSave'])
+
+// Ctrl/Cmd + S saves the current screen
+function onKeydown(e) {
+	if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+		e.preventDefault()
+		emit('toolSave')
 	}
 }
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
-<style lang="css" scoped>
+<style scoped>
+.toolbox {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
 
+.dirty-dot {
+	width: 8px;
+	height: 8px;
+	margin-left: 8px;
+	border-radius: 50%;
+	background: rgb(var(--v-theme-decisive));
+	box-shadow: 0 0 0 2px rgb(var(--v-theme-primary));
+}
 </style>

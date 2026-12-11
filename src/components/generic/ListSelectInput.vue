@@ -1,107 +1,79 @@
 <template>
-	<div>
-		<ul :aria-label="listTitle">
-			<li v-for="(el, index) in elements" :key="el[elKey]">
-				<v-select v-model="el[elKey]" :items="itemsList(index)" />
+	<div class="list-select">
+		<div class="vn-section-label mb-2">{{ listTitle }}</div>
 
-				<slot :element="el" style="display: block; width: auto;"></slot>
+		<div v-for="(el, index) in elements" :key="index" class="select-row">
+			<v-select v-model="el[elKey]" :items="itemsList(index)" density="compact" hide-details class="row-select" />
+			<div class="row-slot">
+				<slot :element="el" :index="index" />
+			</div>
+			<v-btn icon="mdi-close" size="x-small" variant="text" :title="`Remove ${elType}`" @click="elements.splice(index, 1)" />
+		</div>
 
-				<v-btn icon @click="deleteElement(index)">
-					<font-awesome-icon icon="times" />
-				</v-btn>
-			</li>
-
-			<li v-show="showNewElement">
-				<v-select v-model="newElement" :items="itemsList(null)" @change="addElement(newElement)" :placeholder="elLabel" style="margin-left: 5%; margin-right: 5%;" />
-			</li>
-		</ul>
+		<v-select v-if="!areAllSelected"
+			:model-value="null"
+			:items="itemsList(null)"
+			:placeholder="elLabel"
+			:no-data-text="`No ${elType}s defined for this story`"
+			prepend-inner-icon="mdi-plus"
+			density="compact"
+			variant="plain"
+			hide-details
+			class="add-select"
+			@update:model-value="addElement" />
 	</div>
 </template>
 
-<script>
-export default {
-	name: 'ListSelectInput',
-	props: {
-		elements: Array,
-		elType: String,
-		elKey: String,
-		elLabel: String,
-		elList: Array,
-		isUnique: Boolean
-	},
-	data: function() {
-		return {
-			isEditing: false,
-			newElement: ""
-		}
-	},
-	computed: {
-		listTitle() {
-			return this.elType.charAt(0).toUpperCase() + this.elType.slice(1) + "s";
-		},
-		areAllSelected() {
-			return this.isUnique ? this.elements.length >= this.elList.length : false;
-		},
-		showNewElement() {
-			return !this.isEditing && !this.areAllSelected
-		}
-	},
-	methods: {
-		itemsList(index) {
-			if (!this.isUnique) {
-				return this.elList;
-			}
+<script setup>
+import { computed } from 'vue'
 
-			let alreadySelectedList = this.elements.map(e => e[this.elKey]);
-			if (index != null) {
-				alreadySelectedList.splice(index, 1);
-			}
-			return this.elList.filter(e => !alreadySelectedList.includes(e));
-		},
-		addElement(value) {
-			let newEl = {};
-			newEl[this.elKey] = value;
-			this.elements.push(newEl);
-			this.$nextTick(() => this.newElement = 0);
-		},
-		deleteElement(index) {
-			this.elements.splice(index, 1);
-		}
+const props = defineProps({
+	elements: Array,
+	elType: String,
+	elKey: String,
+	elLabel: String,
+	elList: { type: Array, default: () => [] },
+	isUnique: Boolean
+})
+
+const listTitle = computed(() => props.elType.charAt(0).toUpperCase() + props.elType.slice(1) + 's')
+const areAllSelected = computed(() => props.isUnique && props.elList.length > 0 && props.elements.length >= props.elList.length)
+
+function itemsList(index) {
+	if (!props.isUnique) {
+		return props.elList
 	}
+	const alreadySelected = props.elements.map(e => e[props.elKey])
+	if (index != null) {
+		alreadySelected.splice(index, 1)
+	}
+	return props.elList.filter(e => !alreadySelected.includes(e))
+}
+
+function addElement(value) {
+	if (value == null) return
+	props.elements.push({ [props.elKey]: value })
 }
 </script>
 
-<style lang="css" scoped>
-.inputDisplay {
-	background-color: rgba(var(--bg-rgb), 0);
-	cursor: pointer;
-}
-.inputDisplay:hover {
-	background-color: rgba(var(--bg-rgb), .25);
-}
-.inputDisplay:active {
-	background-color: rgba(var(--bg-rgb), .5);
-}
-
-ul {
-	border: solid gray 1px;
-	padding: 0px;
-}
-
-ul:before {
-    content:attr(aria-label);
-    display: block;
-    width: 100%;
-    font-size:120%;
-    font-weight:bold;
-    background-color: var(--primary-color);
-    color: var(--font-color);
-    text-align: center;
-    border-bottom: 2px black solid;
-}
-
-li {
+<style scoped>
+.select-row {
 	display: flex;
-	border-bottom: solid gray 1px;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+.row-select {
+	flex: 0 0 38%;
+}
+.row-slot {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.add-select {
+	opacity: 0.75;
+}
+.add-select:hover {
+	opacity: 1;
 }
 </style>

@@ -6,7 +6,7 @@ export default class Character {
 		this.name = name;
 		this.description = description;
 		this.color = color || "#cc8800";
-		this.moods = moods && moods.map(m => new Mood(m.type)) || [];
+		this.moods = moods && moods.map(m => new Mood(m.type, m.fileUrl, m.fileName)) || [];
 	}
 
 	addMood(type, fileUrl) {
@@ -20,7 +20,7 @@ export default class Character {
 
 	getMoodUrl(type) {
 		var mood = this.moods.find(mood => mood.type === type);
-		return mood.fileUrl;
+		return mood && mood.fileUrl;
 	}
 }
 

@@ -17,7 +17,9 @@ export default class TreeNode {
 	}
 
 	addChild() {
-		this.children.push(new TreeNode(this.children.length));
+		// Indexes are kept unique even after deletions / reordering
+		let nextIndex = this.children.reduce((max, c) => Math.max(max, c.index), -1) + 1;
+		this.children.push(new TreeNode(nextIndex));
 	}
 
 	addChildAtIndex(index, options) {
@@ -39,7 +41,10 @@ export default class TreeNode {
 	}
 
 	removeChild(index) {
-		this.children.splice(index, 1);
+		let position = this.children.findIndex(c => c.index === index);
+		if (position !== -1) {
+			this.children.splice(position, 1);
+		}
 	}
 
 	getChild(index) {

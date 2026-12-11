@@ -1,82 +1,88 @@
 <template>
-	<div style="display: flex; padding-right: 5px;">
-		<v-file-input truncate-length="15" type="file" name="fileInput" :id="id" class="input-file" ref="file" @change="onFileChange" />
-		<v-btn icon @click="upload">
-			<font-awesome-icon icon="file-upload" />
-		</v-btn>
-		<v-btn icon @click="preview">
-			<font-awesome-icon icon="eye" />
-		</v-btn>
+	<div class="file-upload">
+		<v-avatar v-if="assetUrl" rounded="lg" size="36" class="thumb" title="Preview" @click="showPreview = true">
+			<v-img :src="assetUrl" cover />
+		</v-avatar>
 
-		<PreviewModal v-if="showPreview" :assetUrl="assetUrl" @close="showPreview = false"></PreviewModal>
+		<v-file-input v-model="file"
+			:label="uploadLabel"
+			accept="image/*"
+			density="compact"
+			hide-details
+			prepend-icon=""
+			prepend-inner-icon="mdi-image-outline"
+			truncate-length="18"
+			class="file-field" />
+
+		<v-btn icon="mdi-upload" size="small" variant="tonal" color="primary" :disabled="!selectedFile" :loading="uploading" title="Upload" @click="upload" />
+
+		<PreviewModal v-model="showPreview" :assetUrl="assetUrl" />
 	</div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
 import { fileUploadService } from '../../services/FileUploadService.js'
-
+import { notify } from '../../stores/story'
 import PreviewModal from '../modal/PreviewModal.vue'
 
-export default {
-	name: 'FileUpload',
-	components: {
-		PreviewModal
-	},
-	props: {
-		initFileName: String,
-		collection: String,
-		uploadLabel: String
-	},
-	data() {
-		return {
-			id: null,
-			file: null,
-			fileName: null,
-			fileLabel: "",
-			showPreview: false,
-			isUploaded: false
+const props = defineProps({
+	// Name the asset is uploaded as (the server adds the extension)
+	initFileName: String,
+	// Already uploaded file name, if any
+	uploadedFileName: String,
+	collection: String,
+	uploadLabel: String
+})
+const emit = defineEmits(['upload'])
+
+const file = ref(null)
+const uploading = ref(false)
+const showPreview = ref(false)
+const uploadedName = ref(props.uploadedFileName || null)
+const version = ref(0)
+
+const fileType = computed(() => fileUploadService.getFileTypeByCollection(props.collection))
+const selectedFile = computed(() => (Array.isArray(file.value) ? file.value[0] : file.value) || null)
+const assetUrl = computed(() => uploadedName.value
+	? `/assets/${fileType.value}/${uploadedName.value}?v=${version.value}`
+	: '')
+
+async function upload() {
+	if (!selectedFile.value) return
+	const formData = new FormData()
+	formData.append('asset', selectedFile.value)
+	uploading.value = true
+	try {
+		const res = await fileUploadService.upload(formData, props.initFileName, fileType.value)
+		if (res) {
+			uploadedName.value = res
+			version.value++
+			emit('upload', { fileUrl: selectedFile.value.name, fileName: res })
+			file.value = null
+			notify('Asset uploaded')
 		}
-	},
-	computed: {
-		fileType() {
-			return fileUploadService.getFileTypeByCollection(this.collection)
-		},
-		assetUrl() {
-			return this.fileType + '/' + this.fileName || "";
-		}
-	},
-	methods: {
-		upload() {
-			let formData = new FormData();
-			formData.append('asset', this.file);
-			
-			return fileUploadService.upload(formData, this.fileName, this.fileType).then((res) => {
-				if (res) {
-					this.fileName = res;
-					this.$emit('upload', {fileUrl: this.fileLabel, fileName: this.fileName});
-					this.isUploaded = true;
-				}
-			});
-		},
-		preview() {
-			if (this.isUploaded) {
-				this.showPreview = true;
-			}
-		},
-		onFileChange() {
-			this.file = this.$refs.file.files[0];
-			this.fileLabel = this.file.name;
-		}
-	},
-	created() {
-		this.id = this._uid + "";
-		this.fileName = this.initFileName;
-		this.isUploaded = !!this.isUploaded;
+	} catch (e) {
+		notify('Upload failed (images up to 2 MB)', 'error')
+	} finally {
+		uploading.value = false
 	}
 }
 </script>
 
-<!-- Add "scoped" attribute to limit CSS to this component only -->
-<style>
-
+<style scoped>
+.file-upload {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.file-field {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.thumb {
+	cursor: zoom-in;
+	border: 1px solid var(--vn-border-strong);
+	flex-shrink: 0;
+}
 </style>

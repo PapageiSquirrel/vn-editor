@@ -9,11 +9,12 @@ import Trigger from '../models/Trigger'
 
 import { cacheService, CACHE_TYPE, CACHE_KEY } from './CacheService'
 
-const API_URL = "http://localhost:45050/api/";
+const API_URL = "/api/";
 
 class DataService {
 	constructor() {
-		this.pendingCalls = {};
+		this.pendingGets = {};
+		this.pendingSets = {};
 		this.adapters = {
 			trees: treeAdapter,
 			characters: characterAdapter,
@@ -24,29 +25,35 @@ class DataService {
 		}
 	}
 
-	_queue(collection, call) {
-		this.pendingCalls[collection] = call.finally(() => { this.pendingCalls[collection] = null; });
+	_track(registry, collection, promise) {
+		const tracked = promise.finally(() => {
+			if (registry[collection] === tracked) {
+				registry[collection] = null;
+			}
+		});
+		registry[collection] = tracked;
+		return tracked;
 	}
-	
+
 	get(collection, params, keepCache) {
 		if (keepCache) {
 			let cacheKey = cacheService.getCacheKeyByCollection(collection);
 			let cache = cacheService.getCache(CACHE_TYPE.SESSION, cacheKey);
 			if (cache) {
-				return Promise.resolve(cache);
+				return Promise.resolve(this.revive(collection, cache));
 			}
 		}
 
-		if (this.pendingCalls[collection]) {
-			return this.pendingCalls[collection];
+		if (this.pendingGets[collection]) {
+			return this.pendingGets[collection];
 		}
 
 		let id = params === PARAMETER.ALL ? null : this.adapters[collection].getIdentifier(params);
-		let promise = axios.get(API_URL + collection + (id ? '?id=' + id : ""))
+		// Wait for a save in progress on the same collection so we read fresh data
+		let promise = (this.pendingSets[collection] || Promise.resolve())
+			.catch(() => {})
+			.then(() => axios.get(API_URL + collection + (id ? '?id=' + id : "")))
 			.then(result => {
-				if (result.status !== 200) {
-					return [];
-				}
 				return params !== PARAMETER.ALL ? this.adapters[collection].convert(result.data) : this.adapters[collection].convertAll(result.data);
 			})
 			.then(data => {
@@ -57,39 +64,39 @@ class DataService {
 				return data;
 			});
 
-		this._queue(collection, promise);
-		return promise;
+		return this._track(this.pendingGets, collection, promise);
 	}
 
 	set(collection, operation, data, clearCache) {
-		if (this.pendingCalls[collection]) {
-			return this.pendingCalls[collection];
-		}
-
 		let params = this.adapters[collection].addIdentifier(data);
-		let promise = axios.post(API_URL + operation + "/" + collection, params)
-			.then(function(result) {
-				if (result.status === 200) {
-					// TODO: success !
-					return result.data;
-				}
-			})
-			.then(data => {
-				if (data && clearCache) {
+		// Saves on the same collection are chained so none is lost
+		let promise = (this.pendingSets[collection] || Promise.resolve())
+			.catch(() => {})
+			.then(() => axios.post(API_URL + operation + "/" + collection, params))
+			.then(result => {
+				let saved = result.data;
+				if (saved && clearCache) {
 					let id = this.adapters[collection].getIdentifier();
 					let cacheKey = cacheService.getCacheKeyByCollection(collection);
-					let array = data.find(el => el.id === id).data;
-					cacheService.addToCache(CACHE_TYPE.SESSION, cacheKey, JSON.stringify(array));
+					let entry = Array.isArray(saved) && saved.find(el => el.id === id);
+					if (entry) {
+						cacheService.addToCache(CACHE_TYPE.SESSION, cacheKey, JSON.stringify(entry.data));
+					}
 				}
+				return saved;
 			});
 
-		this._queue(collection, promise);
-		return promise;
+		return this._track(this.pendingSets, collection, promise);
 	}
 
 	create(collection) {
 		return this.adapters[collection].create();
-	} 
+	}
+
+	// Rebuilds model instances from a plain JSON snapshot (used by undo)
+	revive(collection, plain) {
+		return this.adapters[collection].revive(plain);
+	}
 }
 
 const COLLECTION = {
@@ -126,6 +133,9 @@ const treeAdapter = {
 		}
 		return result && new Tree(result.id, result.trunk, result.name);
 	},
+	revive(plain) {
+		return this.convert(plain);
+	},
 	convertAll() {
 		// TODO: implementation for trees is not yet necessary
 		return [];
@@ -149,6 +159,9 @@ const characterAdapter = {
 	convert(result) {
 		return result && result.data ? result.data.map(c => new Character(c.name, c.description, c.color, c.moods)) : [];
 	},
+	revive(plain) {
+		return this.convert({ data: plain });
+	},
 	convertAll(result) {
 		return result && result.reduce((res,l) => { 
 			res[l.id] = l.data.map(c => new Character(c.name, c.description, c.color, c.moods));
@@ -169,6 +182,9 @@ const historyAdapter = {
 	},
 	convert(result) {
 		return result ? result.map(h => new History(h.id, h.name, h.description)) : [];
+	},
+	revive(plain) {
+		return this.convert(plain);
 	},
 	convertAll() {
 		// TODO: implementation for stories is not yet necessary
@@ -192,6 +208,9 @@ const locationAdapter = {
 	},
 	convert(result) {
 		return result && result.data ? result.data.map(l => new Location(l.name, l.description, l.places)) : [];
+	},
+	revive(plain) {
+		return this.convert({ data: plain });
 	},
 	convertAll(result) {
 		return result && result.reduce((res,l) => { 
@@ -219,6 +238,9 @@ const traitAdapter = {
 	convert(result) {
 		return result && result.data ? result.data.map(c => new Trait(c.name, c.steps)) : [];
 	},
+	revive(plain) {
+		return this.convert({ data: plain });
+	},
 	convertAll(result) {
 		return result && result.reduce((res,l) => { 
 			res[l.id] = l.data.map(r => new Trait(r.name, r.steps));
@@ -244,9 +266,14 @@ const triggerAdapter = {
 	convert(result) {
 		return result && result.data ? result.data.map(c => new Trigger(c.name)) : [];
 	},
-	convertAll() {
-		// TODO: implementation for triggers is not yet necessary
-		return [];
+	revive(plain) {
+		return this.convert({ data: plain });
+	},
+	convertAll(result) {
+		return result && result.reduce((res,l) => {
+			res[l.id] = l.data.map(t => new Trigger(t.name));
+			return res;
+		}, {});
 	},
 	create() {
 		return new Trigger("Trigger name");

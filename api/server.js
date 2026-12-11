@@ -1,79 +1,81 @@
-const cors = require('cors');
-const fs = require('fs');
-const bodyParser = require('body-parser');
-const express = require('express');
+import cors from 'cors';
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import multer from 'multer';
 
-const multer  = require('multer');
-const ASSET_URL = '../src/assets/';
-let storage = multer.diskStorage({
+const API_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.join(API_DIR, 'data');
+const ASSET_DIR = path.join(API_DIR, '..', 'src', 'assets');
+const PORT = process.env.VN_API_PORT || 45050;
+
+const dataFile = (collection) => path.join(DATA_DIR, path.basename(collection) + '.json');
+
+const storage = multer.diskStorage({
 	destination: (req, file, cb) => {
-	  cb(null, ASSET_URL + '/' + req.params.fileType);
+		const dir = path.join(ASSET_DIR, path.basename(req.params.fileType));
+		fs.mkdirSync(dir, { recursive: true });
+		cb(null, dir);
 	},
 	filename: (req, file, cb) => {
 		const ext = file.mimetype.split('/')[1];
-		cb(null, req.params.fileName + '.' + ext);
+		cb(null, path.basename(req.params.fileName) + '.' + ext);
 	}
 });
-let upload = multer({ 
-	storage: storage,
+const upload = multer({
+	storage,
 	limits: { fileSize: 2 * 1024 * 1024 }
 });
 
-let app = express();
+const app = express();
 app.use(cors());
-app.use(bodyParser.json());
-app.use(express.static(__dirname + '/data'));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.static(DATA_DIR));
+// Uploaded assets (character moods, backgrounds...) are served here for previews and the reader.
+app.use('/assets', express.static(ASSET_DIR));
 
-app.get('api/file/:collection/:name', (req, res) => {
-	let collection = req.params.collection;
-	let assetName = req.params.name;
-	let fileStream = fs.readFileSync('./assets/' + collection + '/' + name);
-});
+const serverError = { status: 500, error: "Server Error", message: "The server didn't respond correctly, please try again later." };
 
 app.get('/api/:collection', (req, res) => {
-	let collection = req.params.collection;
-	let id = req.query.id;
+	const id = req.query.id;
 	try {
-		let result = JSON.parse(fs.readFileSync('./data/' + collection + '.json'));
+		let result = JSON.parse(fs.readFileSync(dataFile(req.params.collection)));
 		if (id) {
 			result = result.find(i => i.id === parseInt(id, 10));
 		}
-		res.json(result);
-	} catch(e) {
-		res.json({status: 500, error: "Server Error", message: "The server didn't responded correctly, please try again later."});
+		res.json(result ?? null);
+	} catch (e) {
+		console.error('[GET]', req.params.collection, e.message);
+		res.status(500).json(serverError);
 	}
-	
 });
 
 app.post('/api/file/:fileType/:fileName', upload.single('asset'), (req, res) => {
 	if (!req.file) {
-		return res.send({
-			success: false
-		});
+		return res.send({ success: false });
 	}
-	const ext = req.file.mimetype.split('/')[1];
 	return res.send({
 		success: true,
-		fileName: req.params.fileName + '.' + ext
+		fileName: req.file.filename
 	});
 });
 
 app.post('/api/:operation/:collection', (req, res) => {
-	let collection = req.params.collection;
-	let operation = req.params.operation;
-	let data = req.body;
+	const { collection, operation } = req.params;
+	const data = req.body;
 	try {
-		let json = fs.readFileSync('./data/' + collection + '.json');
-		let newJson = applyOperationToJSON(json, operation, data);
-		fs.writeFileSync('./data/' + collection + '.json', newJson, 'utf8');
+		const json = fs.readFileSync(dataFile(collection));
+		const newJson = applyOperationToJSON(json, operation, data);
+		fs.writeFileSync(dataFile(collection), newJson, 'utf8');
 		res.json(JSON.parse(newJson));
-	} catch(e) {
-		console.error("Error on: ", collection, operation, data);
-		res.json({status: 500, error: "Server Error", message: "The server didn't responded correctly, please try again later."});
+	} catch (e) {
+		console.error('[POST] Error on:', collection, operation, e.message);
+		res.status(500).json(serverError);
 	}
 });
 
-app.listen(45050);
+app.listen(PORT, () => console.log(`VN Editor API listening on http://localhost:${PORT}`));
 
 function applyOperationToJSON(json, operation, data) {
 	let jsTable = JSON.parse(json);
@@ -84,26 +86,22 @@ function applyOperationToJSON(json, operation, data) {
 		itemIndex = jsTable.findIndex(i => i.id === data.id);
 		finalOp = operation === "save" && (itemIndex === -1 ? "add" : "update") || operation;
 	}
-	try {
-		switch(finalOp) {
-			case "add":
-				jsTable.push(data);
-				break;
-			case "update":
-				Object.assign(jsTable[itemIndex], data);
-				break;
-			case "delete":
-				jsTable.splice(itemIndex, 1);
-				break;
-			case "save":
-				jsTable = data;
-				break;
-			default:
-				console.error("[Data] " + operation + " on " + data.name + " failed.");
-				break;
-		}
-	} catch(e) {
-		console.error(e);
+	switch (finalOp) {
+		case "add":
+			jsTable.push(data);
+			break;
+		case "update":
+			Object.assign(jsTable[itemIndex], data);
+			break;
+		case "delete":
+			jsTable.splice(itemIndex, 1);
+			break;
+		case "save":
+			jsTable = data;
+			break;
+		default:
+			console.error("[Data] " + operation + " on " + (data && data.name) + " failed.");
+			break;
 	}
 	return JSON.stringify(jsTable);
 }

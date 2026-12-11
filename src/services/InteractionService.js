@@ -1,4 +1,4 @@
-import Dialog from '../models/TreeNode.js';
+import Dialog from '../models/Dialog.js';
 import { Choice, Option } from '../models/Choice.js';
 import { Condition } from '../models/Condition.js';
 import Exploration from '../models/Exploration.js';

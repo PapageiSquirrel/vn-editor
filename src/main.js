@@ -1,20 +1,16 @@
-import Vue from 'vue'
+import { createApp } from 'vue'
+
+import '@fontsource-variable/inter'
+import '@fontsource/cormorant-garamond/500.css'
+import '@fontsource/cormorant-garamond/600.css'
+import '@fontsource/cormorant-garamond/600-italic.css'
+
 import App from './App.vue'
-
-import { library } from '@fortawesome/fontawesome-svg-core'
-import { faEdit, faAngleUp, faAngleDown, faTimes, faPlus, faSave, faFileImage, faFileUpload, faTv, faScroll, faBrain, faUserPlus, faMap,
-  faPuzzlePiece, faCodeBranch, faHistory, faThumbtack, faEye, faExclamationCircle, faBookReader, faCalendarCheck, faToolbox } from '@fortawesome/free-solid-svg-icons'
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import router from './router'
 import vuetify from './plugins/vuetify'
+import './styles/main.scss'
 
-library.add(faEdit, faAngleUp, faAngleDown, faTimes, faPlus, faSave, faFileImage, faFileUpload, faTv, faScroll, faBrain, faUserPlus, faMap,
-  faPuzzlePiece, faCodeBranch, faHistory, faThumbtack, faEye, faExclamationCircle, faBookReader, faCalendarCheck, faToolbox)
-
-Vue.component('font-awesome-icon', FontAwesomeIcon)
-
-Vue.config.productionTip = false
-
-new Vue({
-  vuetify,
-  render: h => h(App)
-}).$mount('#app')
+createApp(App)
+	.use(router)
+	.use(vuetify)
+	.mount('#app')

@@ -1,30 +1,24 @@
 <template>
-	<div class="modal-backdrop">
-		<div class="modal">
-			<img :src="require(`@/assets/${assetUrl}`)" />
-			<button @click="close">close</button>
-		</div>
-	</div>
+	<v-dialog :model-value="modelValue" max-width="720" @update:model-value="emit('update:modelValue', $event)">
+		<v-card class="vn-card">
+			<v-img :src="assetUrl" max-height="70vh" contain class="bg-black" />
+			<v-card-actions>
+				<span class="text-caption text-medium-emphasis ml-2 text-truncate">{{ fileLabel }}</span>
+				<v-spacer />
+				<v-btn variant="text" @click="emit('update:modelValue', false)">Close</v-btn>
+			</v-card-actions>
+		</v-card>
+	</v-dialog>
 </template>
 
-<script>
-export default {
-	name: 'PreviewModal',
-	props: {
-		assetUrl: String
-	},
-	methods: {
-		close() {
-			this.$emit('close');
-		}
-	}
-}
-</script>
+<script setup>
+import { computed } from 'vue'
 
-<!-- Add "scoped" attribute to limit CSS to this component only -->
-<style scoped>
-img {
-	max-width: 600px;
-	max-height: 300px
-}
-</style>
+const props = defineProps({
+	modelValue: Boolean,
+	assetUrl: String
+})
+const emit = defineEmits(['update:modelValue'])
+
+const fileLabel = computed(() => (props.assetUrl || '').split('?')[0].split('/').pop())
+</script>

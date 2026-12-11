@@ -2,11 +2,11 @@ import axios from 'axios'
 
 import { COLLECTION } from './DataService'
 
-const FILE_API = "http://localhost:45050/api/file/"
+const FILE_API = "/api/file/"
 
 class FileUploadService {
 	upload(formData, fileName, fileType) { //, type
-		let adaptedFileName = fileName.replace(" ", "_");
+		let adaptedFileName = fileName.replace(/\s+/g, "_");
 		return axios.post(FILE_API + fileType + '/' + adaptedFileName, formData, {
 			headers: {
 				'Content-Type': 'multipart/form-data'

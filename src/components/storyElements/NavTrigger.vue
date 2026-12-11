@@ -1,44 +1,36 @@
 <template>
-	<v-container>
-		<v-row dense>
-			<ListInput :elements="triggers" :elType="'event'" :elKey="'name'"></ListInput>
-		</v-row>
+	<div>
+		<PageHeader title="Events" subtitle="Story events that dialog tree sections can trigger." icon="mdi-calendar-star">
+			<Toolbox :nbUndos="history.length" :dirty="dirty" :saving="saving" @toolUndo="undo" @toolSave="save()" />
+		</PageHeader>
 
-		<Toolbox :nbUndos="modificationHistory.length" @toolAdd="add" @toolUndo="undo" @toolSave="save"></Toolbox>
-	</v-container>
+		<v-container fluid class="px-8 pb-12">
+			<div v-if="!loaded" class="d-flex justify-center pa-12"><v-progress-circular indeterminate color="primary" /></div>
+
+			<v-card v-else class="vn-card events-card">
+				<v-card-text>
+					<ListInput :elements="triggers" elType="event" elKey="name" />
+				</v-card-text>
+			</v-card>
+		</v-container>
+	</div>
 </template>
 
-<script>
-import NavData from '../../mixins/NavData.js'
-import ListInput from '../generic/ListInput.vue'
+<script setup>
+import { computed } from 'vue'
+import { useCollection } from '../../composables/useCollection'
 
-export default {
-	name: 'NavTrigger',
-	mixins: [
-		NavData
-	],
-	components: {
-		ListInput
-	},
-	data() {
-		return {
-			collection: "triggers",
-			keepCache: true,
-			clearCache: true
-		}
-	},
-	computed: {
-		triggers() {
-			return this.loadedData;
-		}
-	},
-	destroyed() {
-		this.save();
-	}
-}
+import PageHeader from '../generic/PageHeader.vue'
+import ListInput from '../generic/ListInput.vue'
+import Toolbox from '../generic/Toolbox.vue'
+
+const { data, loaded, history, dirty, saving, undo, save } = useCollection('triggers', { keepCache: true, clearCache: true, label: 'events' })
+
+const triggers = computed(() => data.value || [])
 </script>
 
-<!-- Add "scoped" attribute to limit CSS to this component only -->
-<style>
-
+<style scoped>
+.events-card {
+	max-width: 720px;
+}
 </style>
